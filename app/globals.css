@@ -1,26 +1,106 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ground: #f2f4f7;
+  --surface: #fff;
+  --raised: #f7f8fa;
+  --active: #e9ebee;
+  --border: #e6e6e6;
+  --rule: #f0f0f0;
+  --control: #d4d4d4;
+  --text: #0a0a0a;
+  --ink-soft: #3d4451;
+  --muted: #62697a;
+  --primary: #141414;
+  --brand: #0a2e6b;
+  --brand-deep: #08245a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-active: var(--active);
+  --color-border: var(--border);
+  --color-rule: var(--rule);
+  --color-control: var(--control);
+  --color-text: var(--text);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-chart-1: #141414;
+  --color-chart-2: #8a8a8a;
+  --color-chart-3: #1d5fbf;
+
+  --color-sev-minimal: #1e5b26;
+  --color-sev-minimal-bg: #e3f1e5;
+  --color-sev-minimal-accent: #2e7d32;
+  --color-sev-mild: #8a5a14;
+  --color-sev-mild-bg: #faf1dc;
+  --color-sev-mild-accent: #c58a1c;
+  --color-sev-moderate: #92400e;
+  --color-sev-moderate-bg: #f9e9cf;
+  --color-sev-moderate-accent: #d97706;
+  --color-sev-high: #a03a12;
+  --color-sev-high-bg: #fae7db;
+  --color-sev-high-accent: #b23a10;
+  --color-sev-severe: #831c1e;
+  --color-sev-severe-bg: #fdecea;
+  --color-sev-severe-accent: #c4242a;
+  --color-sev-neutral: #3d3d3d;
+  --color-sev-neutral-bg: #eeeeee;
+  --color-sev-neutral-accent: #8a8a8a;
+
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --radius-chip: 4px;
+
+  --font-sans: var(--font-geist-sans), "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, var(--font-geist-mono), monospace;
+  --font-serif: Georgia, "Times New Roman", serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--ground);
+  color: var(--text);
+}
+
+::selection {
+  background: var(--brand);
+  color: #fff;
+}
+
+dialog::backdrop {
+  background: rgb(10 10 10 / 0.4);
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .report-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .report-sheet section,
+  .report-sheet tr,
+  .report-sheet figure,
+  .avoid-break {
+    break-inside: avoid;
+  }
 }
