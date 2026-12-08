@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { SeverityPill } from "@/components/charts";
-import { SCALES, getScale } from "@/lib/scales";
+import { getScale } from "@/lib/scales";
 import { scoreResponses, type AssessmentRecord } from "@/lib/scoring";
 
 type Props = {
