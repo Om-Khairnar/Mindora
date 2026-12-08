@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -14,7 +15,9 @@ export default function LoginPage() {
           <p className="mt-1 text-sm leading-relaxed text-muted">
             Enter your username and password to use the clinical scoring workspace.
           </p>
-          <LoginForm />
+          <Suspense fallback={<div className="animate-pulse h-64" />}>
+            <LoginForm />
+          </Suspense>
         </div>
         <div className="mt-5 flex items-center justify-between px-1 text-xs text-muted">
           <span>Local demo</span>

@@ -2,7 +2,7 @@
 
 import { Distribution, ScoreBands, SeverityPill } from "@/components/charts";
 import { getScale } from "@/lib/scales";
-import { responsesKey, scoreResponses, type Draft } from "@/lib/scoring";
+import { responsesKey, scoreResponses, type Draft, type HomeopathyHistory } from "@/lib/scoring";
 import { FindingCards, ListBlock } from "./ai-card";
 
 type Props = {
@@ -12,6 +12,32 @@ type Props = {
   backLabel: string;
   onSave?: () => void;
 };
+
+function renderHomeopathyHistory(h: HomeopathyHistory): React.ReactNode[] {
+  const fields: { key: keyof HomeopathyHistory; label: string }[] = [
+    { key: "chiefComplaint", label: "Chief complaint / Presenting symptoms" },
+    { key: "historyOfPresentIllness", label: "History of present illness" },
+    { key: "pastMedicalHistory", label: "Past medical history" },
+    { key: "familyHistory", label: "Family history" },
+    { key: "personalHistory", label: "Personal history" },
+    { key: "previousHomeopathicTreatment", label: "Previous homeopathic treatment" },
+    { key: "allergies", label: "Allergies / Drug reactions" },
+    { key: "currentMedications", label: "Current medications" },
+    { key: "physicalExamination", label: "General physical examination" },
+    { key: "mentalEmotionalState", label: "Mental / emotional state" },
+    { key: "modalities", label: "Modalities (aggravation / amelioration)" },
+    { key: "otherNotes", label: "Other relevant notes" },
+  ];
+
+  return fields
+    .filter((f) => h[f.key]?.trim())
+    .map((f) => (
+      <div key={f.key} className="border-l-2 border-chart-3 pl-4 py-1">
+        <p className="font-semibold text-text">{f.label}</p>
+        <p className="whitespace-pre-wrap">{h[f.key]}</p>
+      </div>
+    ));
+}
 
 function interpret(scaleName: string, higherIsBetter: boolean | undefined, total: number, max: number, level: string, critical: boolean) {
   const lines = [
@@ -182,6 +208,15 @@ export function ReportView({ report, saved, onBack, backLabel, onSave }: Props) 
           <section className="mt-8 border-t border-border pt-6">
             <h2 className="font-serif text-xl text-text">Clinician notes</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">{report.clinicianNote}</p>
+          </section>
+        )}
+
+        {report.homeopathyHistory && Object.values(report.homeopathyHistory).some((v) => v?.trim()) && (
+          <section className="mt-8 border-t border-border pt-6">
+            <h2 className="font-serif text-xl text-text">Homeopathy medical history</h2>
+            <div className="mt-3 space-y-4 text-sm leading-relaxed text-ink-soft">
+              {renderHomeopathyHistory(report.homeopathyHistory)}
+            </div>
           </section>
         )}
 

@@ -32,6 +32,35 @@ export type Draft = {
   /** Responses signature the analysis was produced from. */
   analysisKey?: string;
   reportId: string;
+  /** Homeopathy medical history fields */
+  homeopathyHistory?: HomeopathyHistory;
+};
+
+export type HomeopathyHistory = {
+  /** Chief complaint / presenting symptoms */
+  chiefComplaint?: string;
+  /** History of present illness */
+  historyOfPresentIllness?: string;
+  /** Past medical history */
+  pastMedicalHistory?: string;
+  /** Family history */
+  familyHistory?: string;
+  /** Personal history */
+  personalHistory?: string;
+  /** Previous homeopathic treatment */
+  previousHomeopathicTreatment?: string;
+  /** Allergies */
+  allergies?: string;
+  /** Current medications */
+  currentMedications?: string;
+  /** General physical examination findings */
+  physicalExamination?: string;
+  /** Mental/emotional state */
+  mentalEmotionalState?: string;
+  /** Modalities (what makes symptoms better/worse) */
+  modalities?: string;
+  /** Any other relevant information */
+  otherNotes?: string;
 };
 
 export type AssessmentRecord = Draft & {

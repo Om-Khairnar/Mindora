@@ -6,19 +6,22 @@ import { QuestionRunner } from "@/components/question-runner";
 import { encodeInvite } from "@/lib/codes";
 import { SCALES, getScale, scaleCode, type ScaleId } from "@/lib/scales";
 import { emptyResponses, todayIso, type AssessmentRecord, type Draft } from "@/lib/scoring";
-import { DEFAULT_PSYCHOLOGIST, makeRecord, markTourSeen, recordStore, signOut, useRecords, useSessionName, useTourSeen } from "@/lib/store";
+import { useAuth } from "@/lib/hooks/useAuth";
+import { useAssessments } from "@/lib/hooks/useAssessments";
 import { GenerateCodeDialog } from "./generate-code-dialog";
+import { HomeopathyHistoryView } from "./homeopathy-history-view";
 import { LibraryView } from "./library-view";
 import { OnboardingDialog } from "./onboarding-dialog";
 import { RecordsView } from "./records-view";
 import { ReportView } from "./report-view";
 import { WorkspaceView } from "./workspace-view";
 
-type View = "workspace" | "records" | "library" | "report";
+type View = "workspace" | "records" | "library" | "homeopathy" | "report";
 type ReportTarget = { kind: "draft" } | { kind: "record"; id: string };
 
 const NAV: { id: Exclude<View, "report">; label: string }[] = [
   { id: "workspace", label: "Workspace" },
+  { id: "homeopathy", label: "Homeopathy History" },
   { id: "records", label: "Scoring Records" },
   { id: "library", label: "Scale Library" },
 ];
@@ -37,14 +40,64 @@ function newDraft(scaleId: string = SCALES[0].id): Draft {
     analysis: null,
     analysisReviewed: false,
     reportId: "",
+    homeopathyHistory: {},
+  };
+}
+
+function draftToRecord(draft: Draft, source: AssessmentRecord["source"] = "workspace"): Omit<AssessmentRecord, 'id' | 'created_at' | 'updated_at'> {
+  // This matches the expected input for addRecord (camelCase - TS types)
+  const scale = getScale(draft.scaleId);
+  let raw = 0;
+  draft.responses.forEach((v) => {
+    if (v !== null && v !== undefined) {
+      raw += v;
+    }
+  });
+
+  let total = 0;
+  let bandLabel = "";
+
+  if (scale.subscales) {
+    const subscores = scale.subscales.map((sub) => {
+      const sum = sub.items.reduce((acc, n) => acc + (draft.responses[n - 1] ?? 0), 0);
+      const score = sum * scale.multiplier;
+      return { score };
+    });
+    total = subscores.reduce((a, sub) => a + sub.score, 0);
+    const highest = subscores.reduce((a, b) => b.score > a.score ? b : a);
+    const highestIndex = subscores.indexOf(highest);
+    bandLabel = `${scale.subscales[highestIndex].name}: ${highest.score}`;
+  } else {
+    total = raw * scale.multiplier;
+    const band = scale.bands.find(b => total >= b.min && total <= b.max) || scale.bands[scale.bands.length - 1];
+    bandLabel = band.label;
+  }
+
+  return {
+    caseName: draft.caseName,
+    caseId: draft.caseId,
+    date: draft.date,
+    psychologist: draft.psychologist,
+    scaleId: draft.scaleId,
+    responses: draft.responses,
+    suggestions: draft.suggestions,
+    note: draft.note,
+    clinicianNote: draft.clinicianNote,
+    analysis: draft.analysis,
+    analysisReviewed: draft.analysisReviewed,
+    reportId: draft.reportId || `${scaleCode(scale)}-${Date.now()}`,
+    homeopathyHistory: draft.homeopathyHistory,
+    total,
+    bandLabel,
+    source,
+    savedAt: new Date().toISOString(),
   };
 }
 
 export function WorkspaceApp() {
   const router = useRouter();
-  const records = useRecords();
-  const sessionName = useSessionName();
-  const tourSeen = useTourSeen();
+  const { user, loading: authLoading, signOut } = useAuth();
+  const { records, loading: recordsLoading, addRecord, deleteRecords, importRecords } = useAssessments();
 
   const [view, setView] = useState<View>("workspace");
   const [rawDraft, setRawDraft] = useState<Draft>(() => newDraft());
@@ -55,7 +108,7 @@ export function WorkspaceApp() {
   const [code, setCode] = useState<string | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
 
-  const clinician = sessionName || DEFAULT_PSYCHOLOGIST;
+  const clinician = user?.email?.split('@')[0] || "Clinician";
   const draft: Draft = psychEdited ? rawDraft : { ...rawDraft, psychologist: clinician };
   const draftSaved = savedSnapshot === JSON.stringify(draft);
 
@@ -75,9 +128,15 @@ export function WorkspaceApp() {
     go("report");
   }
 
-  function saveDraft() {
-    recordStore.add(makeRecord(draft, "workspace"));
-    setSavedSnapshot(JSON.stringify(draft));
+  async function saveDraft() {
+    try {
+      const record = draftToRecord(draft, "workspace");
+      await addRecord(record);
+      setSavedSnapshot(JSON.stringify(draft));
+    } catch (e) {
+      console.error("Failed to save:", e);
+      alert("Failed to save record. Please try again.");
+    }
   }
 
   function startSelfTest() {
@@ -89,6 +148,23 @@ export function WorkspaceApp() {
     if (responses) patch({ responses, suggestions: {} });
     setSelfTest(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    router.push("/login");
+  }
+
+  if (authLoading || recordsLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <div className="animate-pulse text-muted">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return null; // Middleware will redirect to login
   }
 
   if (selfTest) {
@@ -131,13 +207,10 @@ export function WorkspaceApp() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden rounded-chip bg-raised px-2 py-1 text-xs text-muted ring-1 ring-border min-[820px]:inline">Local demo · {clinician}</span>
+            <span className="hidden rounded-chip bg-raised px-2 py-1 text-xs text-muted ring-1 ring-border min-[820px]:inline">{clinician}</span>
             <button
               type="button"
-              onClick={() => {
-                signOut();
-                router.push("/login");
-              }}
+              onClick={handleSignOut}
               className="h-8 rounded-control px-2.5 text-sm text-muted hover:bg-raised hover:text-text"
             >
               Sign out
@@ -181,10 +254,20 @@ export function WorkspaceApp() {
               setReport({ kind: "record", id: r.id });
               go("report");
             }}
+            onDelete={async (ids) => {
+              await deleteRecords(ids);
+            }}
+            onImport={async (incoming) => {
+              const count = await importRecords(incoming);
+              alert(`Imported ${count} new records`);
+              return count;
+            }}
           />
         )}
 
         {view === "library" && <LibraryView />}
+
+        {view === "homeopathy" && <HomeopathyHistoryView draft={draft} onChange={patch} />}
 
         {view === "report" &&
           (report.kind === "draft" ? (
@@ -203,15 +286,14 @@ export function WorkspaceApp() {
 
       <footer className="no-print border-t border-border">
         <p className="mx-auto w-full max-w-[1256px] px-6 py-4 text-xs text-muted">
-          Local demo: data stays in this browser only. Do not enter identifiable real case data.
+          Data stored in your Supabase project. Do not enter identifiable real case data.
         </p>
       </footer>
 
       <GenerateCodeDialog code={code} onClose={() => setCode(null)} />
       <OnboardingDialog
-        open={tourOpen || !tourSeen}
+        open={tourOpen}
         onClose={() => {
-          markTourSeen();
           setTourOpen(false);
         }}
       />

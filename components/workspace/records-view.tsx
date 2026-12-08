@@ -4,17 +4,18 @@ import { useMemo, useRef, useState } from "react";
 import { SeverityPill, TrendChart } from "@/components/charts";
 import { SCALES, getScale } from "@/lib/scales";
 import { scoreResponses, type AssessmentRecord } from "@/lib/scoring";
-import { recordStore } from "@/lib/store";
 
 type Props = {
   records: AssessmentRecord[];
   onView: (record: AssessmentRecord) => void;
   onNew: () => void;
+  onDelete: (ids: string[]) => Promise<void>;
+  onImport: (records: AssessmentRecord[]) => Promise<number>;
 };
 
 const btn = "h-9 rounded-control border border-control bg-surface px-3.5 text-sm text-text hover:bg-raised disabled:opacity-40";
 
-export function RecordsView({ records, onView, onNew }: Props) {
+export function RecordsView({ records, onView, onNew, onDelete, onImport }: Props) {
   const [filter, setFilter] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState("");
@@ -39,20 +40,20 @@ export function RecordsView({ records, onView, onNew }: Props) {
     try {
       const data: unknown = JSON.parse(await file.text());
       if (!Array.isArray(data)) throw new Error();
-      const added = recordStore.import(data);
+      const added = await onImport(data);
       setMessage(`Imported ${added} new record${added === 1 ? "" : "s"}.`);
     } catch {
-      setMessage("That file isn’t a valid Mindora records export.");
+      setMessage("That file isn't a valid Mindora records export.");
     }
   }
 
-  function deleteAll() {
+  async function deleteAll() {
     if (!confirmDelete) {
       setConfirmDelete(true);
       window.setTimeout(() => setConfirmDelete(false), 4000);
       return;
     }
-    recordStore.remove(visible.map((r) => r.id));
+    await onDelete(visible.map((r) => r.id));
     setConfirmDelete(false);
     setFilter(null);
     setMessage(`Deleted ${visible.length} record${visible.length === 1 ? "" : "s"}.`);
@@ -66,7 +67,7 @@ export function RecordsView({ records, onView, onNew }: Props) {
         <div>
           <h1 className="font-serif text-3xl text-text">Scoring records</h1>
           <p className="mt-1 text-sm text-muted">
-            {records.length} record{records.length === 1 ? "" : "s"} stored in this browser.
+            {records.length} record{records.length === 1 ? "" : "s"} stored.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -151,7 +152,7 @@ export function RecordsView({ records, onView, onNew }: Props) {
                 );
               })}
             </div>
-            {!active && cases.length > 1 && <p className="mt-3 text-xs text-muted">Select a case to see a single client’s trajectory.</p>}
+            {!active && cases.length > 1 && <p className="mt-3 text-xs text-muted">Select a case to see a single client&apos;s trajectory.</p>}
           </section>
 
           <div className="overflow-hidden rounded-card border border-border bg-surface">
