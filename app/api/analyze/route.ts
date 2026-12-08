@@ -21,12 +21,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "Answer at least one item before running the analysis." }, { status: 400 });
   }
 
-  return Response.json({
-    analysis: analyze({
-      scaleId: scale.id,
-      responses: body.responses,
-      suggestions: body.suggestions,
-      note: typeof body.note === "string" ? body.note.slice(0, 20000) : "",
-    }),
+  const analysis = await analyze({
+    scaleId: scale.id,
+    responses: body.responses,
+    suggestions: body.suggestions,
+    note: typeof body.note === "string" ? body.note.slice(0, 20000) : "",
   });
+
+  return Response.json({ analysis });
 }

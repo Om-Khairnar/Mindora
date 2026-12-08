@@ -204,7 +204,7 @@ export function ReportView({ report, saved, onBack, backLabel, onSave }: Props) 
           </section>
         )}
 
-        {report.clinicianNote.trim() && (
+        {report.clinicianNote?.trim() && (
           <section className="mt-8 border-t border-border pt-6">
             <h2 className="font-serif text-xl text-text">Clinician notes</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">{report.clinicianNote}</p>

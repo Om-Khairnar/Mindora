@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { SeverityPill, TrendChart } from "@/components/charts";
+import { SeverityPill } from "@/components/charts";
 import { SCALES, getScale } from "@/lib/scales";
 import { scoreResponses, type AssessmentRecord } from "@/lib/scoring";
 
@@ -24,7 +24,6 @@ export function RecordsView({ records, onView, onNew, onDelete, onImport }: Prop
   const cases = useMemo(() => [...new Set(records.map((r) => r.caseId || "Unassigned"))].sort(), [records]);
   const active = filter && cases.includes(filter) ? filter : null;
   const visible = active ? records.filter((r) => (r.caseId || "Unassigned") === active) : records;
-  const trendScales = SCALES.filter((s) => visible.some((r) => r.scaleId === s.id));
 
   function exportJson() {
     const blob = new Blob([JSON.stringify(visible, null, 2)], { type: "application/json;charset=utf-8" });
@@ -132,29 +131,6 @@ export function RecordsView({ records, onView, onNew, onDelete, onImport }: Prop
             })}
           </div>
 
-          <section aria-labelledby="trend-title" className="rounded-card border border-border bg-surface p-5">
-            <h2 id="trend-title" className="text-sm font-semibold text-text">
-              Score trend{active ? ` · ${active}` : ""}
-            </h2>
-            <div className={`mt-4 grid gap-6 ${trendScales.length > 1 ? "md:grid-cols-2" : ""}`}>
-              {trendScales.map((scale) => {
-                const pts = visible.filter((r) => r.scaleId === scale.id).map((r) => ({ date: r.date, total: r.total, savedAt: r.savedAt }));
-                return (
-                  <figure key={scale.id}>
-                    <figcaption className="mb-1 flex justify-between text-xs text-muted">
-                      <span className="font-medium text-ink-soft">{scale.name}</span>
-                      <span>
-                        {pts.length} record{pts.length === 1 ? "" : "s"}
-                      </span>
-                    </figcaption>
-                    <TrendChart scale={scale} points={pts} />
-                  </figure>
-                );
-              })}
-            </div>
-            {!active && cases.length > 1 && <p className="mt-3 text-xs text-muted">Select a case to see a single client&apos;s trajectory.</p>}
-          </section>
-
           <div className="overflow-hidden rounded-card border border-border bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-raised text-xs text-muted">
@@ -191,16 +167,29 @@ export function RecordsView({ records, onView, onNew, onDelete, onImport }: Prop
                         </SeverityPill>
                       </td>
                       <td className="px-5 py-3 text-right max-[1020px]:hidden">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onView(r);
-                          }}
-                          className="h-8 rounded-control border border-control px-3 text-xs text-text hover:bg-surface"
-                        >
-                          View
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (confirm("Delete this record?")) onDelete([r.id]);
+                            }}
+                            className="h-8 rounded-control border border-sev-severe-accent/40 bg-sev-severe-bg/10 px-3 text-xs text-sev-severe hover:bg-sev-severe-bg transition-colors"
+                            title="Delete record"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onView(r);
+                            }}
+                            className="h-8 rounded-control border border-control px-3 text-xs text-text hover:bg-surface"
+                          >
+                            View
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

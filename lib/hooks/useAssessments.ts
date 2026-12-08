@@ -28,6 +28,36 @@ function toDbRecord(record: Partial<AssessmentRecord>) {
   return db
 }
 
+// Convert snake_case (PostgreSQL) to camelCase (TS)
+function fromDbRecord(db: Record<string, unknown>, scaleCodeMap?: Map<string, string>): AssessmentRecord {
+  // Resolve scale UUID to code if map provided
+  let scaleId = (db.scale_id as string) ?? 'phq9';
+  if (scaleCodeMap && scaleCodeMap.has(scaleId)) {
+    scaleId = scaleCodeMap.get(scaleId)!;
+  }
+
+  return {
+    id: db.id as string,
+    caseName: (db.case_name as string) ?? '',
+    caseId: (db.case_id as string) ?? '',
+    date: (db.assessment_date as string) ?? '',
+    psychologist: (db.psychologist as string) ?? '',
+    scaleId,
+    responses: (db.responses as number[]) ?? [],
+    suggestions: (db.suggestions as Record<number, { value: number; confidence: number; evidence: string }>) ?? {},
+    note: (db.note as string) ?? '',
+    clinicianNote: (db.clinician_note as string) ?? '',
+    analysis: (db.analysis as AssessmentRecord['analysis']) ?? null,
+    analysisReviewed: (db.analysis_reviewed as boolean) ?? false,
+    reportId: (db.report_id as string) ?? '',
+    homeopathyHistory: (db.homeopathy_history as AssessmentRecord['homeopathyHistory']) ?? {},
+    total: (db.total as number) ?? 0,
+    bandLabel: (db.band_label as string) ?? '',
+    source: (db.source as 'workspace' | 'self-test') ?? 'workspace',
+    savedAt: (db.saved_at as string) ?? new Date().toISOString(),
+  }
+}
+
 async function ensureOrganization(supabase: ReturnType<typeof createClient>, userId: string) {
   // Check if user already has an organization
   const { data: profile } = await supabase
@@ -63,14 +93,29 @@ export function useAssessments() {
   const fetchRecords = useCallback(async () => {
     if (!mountedRef.current) return
     try {
-      const { data, error } = await supabase
+      // Fetch assessments with scale codes
+      const { data: assessments, error } = await supabase
         .from('assessments')
-        .select('*')
+        .select(`
+          *,
+          scales!inner(code)
+        `)
         .order('created_at', { ascending: false })
 
       if (error) throw error
+
+      // Build UUID -> code map from joined scales
+      const scaleCodeMap = new Map<string, string>();
+      (assessments || []).forEach(a => {
+        if (a.scales?.code && a.scale_id) {
+          scaleCodeMap.set(a.scale_id, a.scales.code);
+        }
+      });
+
       if (mountedRef.current) {
-        setRecords(data || [])
+        // Convert snake_case DB fields to camelCase TS fields
+        const converted = (assessments || []).map(db => fromDbRecord(db, scaleCodeMap))
+        setRecords(converted)
         setLoading(false)
       }
     } catch (e) {
@@ -93,14 +138,28 @@ export function useAssessments() {
 
     const load = async () => {
       try {
-        const { data, error } = await supabase
+        const { data: assessments, error } = await supabase
           .from('assessments')
-          .select('*')
+          .select(`
+            *,
+            scales!inner(code)
+          `)
           .order('created_at', { ascending: false })
 
         if (error) throw error
+
+        // Build UUID -> code map from joined scales
+        const scaleCodeMap = new Map<string, string>();
+        (assessments || []).forEach(a => {
+          if (a.scales?.code && a.scale_id) {
+            scaleCodeMap.set(a.scale_id, a.scales.code);
+          }
+        });
+
         if (!cancelled && mountedRef.current) {
-          setRecords(data || [])
+          // Convert snake_case DB fields to camelCase TS fields
+          const converted = (assessments || []).map(db => fromDbRecord(db, scaleCodeMap))
+          setRecords(converted)
           setLoading(false)
         }
       } catch (e) {
